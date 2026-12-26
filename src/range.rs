@@ -2,7 +2,7 @@
 //!
 //! Find all intervals that overlap with a given query range.
 
-use crate::node::Node;
+use crate::node::{InvertedInterval, Node};
 use crate::tree::{IntervalTree, InternalNode};
 
 impl<T> IntervalTree<T> {
@@ -17,15 +17,17 @@ impl<T> IntervalTree<T> {
     /// use interval_tree_rs::IntervalTree;
     ///
     /// let mut tree = IntervalTree::new();
-    /// tree.insert(1, 5, "a");
-    /// tree.insert(3, 8, "b");
-    /// tree.insert(10, 15, "c");
+    /// tree.insert(1, 5, "a").unwrap();
+    /// tree.insert(3, 8, "b").unwrap();
+    /// tree.insert(10, 15, "c").unwrap();
     ///
-    /// let result = tree.range_query(4, 12);
+    /// let result = tree.range_query(4, 12).unwrap();
     /// assert_eq!(result.len(), 3);
     /// ```
-    pub fn range_query(&self, query_low: i64, query_high: i64) -> Vec<&Node<T>> {
-        assert!(query_low <= query_high, "query_low must be <= query_high");
+    /// # Errors
+    ///
+    /// [`InvertedInterval`] if `query_low > query_high`.
+    pub fn range_query(&self, query_low: i64, query_high: i64) -> Result<Vec<&Node<T>>, InvertedInterval> {
         self.find_overlapping(query_low, query_high)
     }
 
@@ -37,20 +39,23 @@ impl<T> IntervalTree<T> {
     /// use interval_tree_rs::IntervalTree;
     ///
     /// let mut tree = IntervalTree::new();
-    /// tree.insert(1, 5, "a");
-    /// tree.insert(3, 8, "b");
-    /// tree.insert(10, 15, "c");
+    /// tree.insert(1, 5, "a").unwrap();
+    /// tree.insert(3, 8, "b").unwrap();
+    /// tree.insert(10, 15, "c").unwrap();
     ///
-    /// assert_eq!(tree.range_count(4, 12), 3);
-    /// assert_eq!(tree.range_count(6, 9), 1);
+    /// assert_eq!(tree.range_count(4, 12).unwrap(), 3);
+    /// assert_eq!(tree.range_count(6, 9).unwrap(), 1);
     /// ```
-    pub fn range_count(&self, query_low: i64, query_high: i64) -> usize {
-        assert!(query_low <= query_high, "query_low must be <= query_high");
+    /// # Errors
+    ///
+    /// [`InvertedInterval`] if `query_low > query_high`.
+    pub fn range_count(&self, query_low: i64, query_high: i64) -> Result<usize, InvertedInterval> {
+        InvertedInterval::check(query_low, query_high)?;
         let mut count = 0;
         if let Some(ref root) = self.root {
             Self::count_overlapping(root, query_low, query_high, &mut count);
         }
-        count
+        Ok(count)
     }
 
     fn count_overlapping(node: &InternalNode<T>, low: i64, high: i64, count: &mut usize) {
@@ -83,23 +88,26 @@ impl<T> IntervalTree<T> {
     /// use interval_tree_rs::IntervalTree;
     ///
     /// let mut tree = IntervalTree::new();
-    /// tree.insert(2, 4, "a");
-    /// tree.insert(1, 8, "b");
-    /// tree.insert(3, 5, "c");
+    /// tree.insert(2, 4, "a").unwrap();
+    /// tree.insert(1, 8, "b").unwrap();
+    /// tree.insert(3, 5, "c").unwrap();
     ///
-    /// let result = tree.contained_within(1, 8);
+    /// let result = tree.contained_within(1, 8).unwrap();
     /// assert_eq!(result.len(), 3);
     ///
-    /// let result2 = tree.contained_within(2, 5);
+    /// let result2 = tree.contained_within(2, 5).unwrap();
     /// assert_eq!(result2.len(), 2);
     /// ```
-    pub fn contained_within(&self, query_low: i64, query_high: i64) -> Vec<&Node<T>> {
-        assert!(query_low <= query_high, "query_low must be <= query_high");
+    /// # Errors
+    ///
+    /// [`InvertedInterval`] if `query_low > query_high`.
+    pub fn contained_within(&self, query_low: i64, query_high: i64) -> Result<Vec<&Node<T>>, InvertedInterval> {
+        InvertedInterval::check(query_low, query_high)?;
         let mut result = Vec::new();
         if let Some(ref root) = self.root {
             Self::search_contained(root, query_low, query_high, &mut result);
         }
-        result
+        Ok(result)
     }
 
     fn search_contained<'a>(
@@ -131,20 +139,23 @@ impl<T> IntervalTree<T> {
     /// use interval_tree_rs::IntervalTree;
     ///
     /// let mut tree = IntervalTree::new();
-    /// tree.insert(1, 10, "big");
-    /// tree.insert(3, 7, "medium");
-    /// tree.insert(4, 6, "small");
+    /// tree.insert(1, 10, "big").unwrap();
+    /// tree.insert(3, 7, "medium").unwrap();
+    /// tree.insert(4, 6, "small").unwrap();
     ///
-    /// let result = tree.containing(4, 6);
+    /// let result = tree.containing(4, 6).unwrap();
     /// assert_eq!(result.len(), 3);
     /// ```
-    pub fn containing(&self, inner_low: i64, inner_high: i64) -> Vec<&Node<T>> {
-        assert!(inner_low <= inner_high, "inner_low must be <= inner_high");
+    /// # Errors
+    ///
+    /// [`InvertedInterval`] if `inner_low > inner_high`.
+    pub fn containing(&self, inner_low: i64, inner_high: i64) -> Result<Vec<&Node<T>>, InvertedInterval> {
+        InvertedInterval::check(inner_low, inner_high)?;
         let mut result = Vec::new();
         if let Some(ref root) = self.root {
             Self::search_containing(root, inner_low, inner_high, &mut result);
         }
-        result
+        Ok(result)
     }
 
     fn search_containing<'a>(
@@ -174,78 +185,78 @@ mod tests {
     #[test]
     fn test_range_query_basic() {
         let mut tree = IntervalTree::new();
-        tree.insert(1, 5, "a");
-        tree.insert(3, 8, "b");
-        tree.insert(10, 15, "c");
+        tree.insert(1, 5, "a").unwrap();
+        tree.insert(3, 8, "b").unwrap();
+        tree.insert(10, 15, "c").unwrap();
 
-        let result = tree.range_query(4, 12);
+        let result = tree.range_query(4, 12).unwrap();
         assert_eq!(result.len(), 3);
     }
 
     #[test]
     fn test_range_query_exact() {
         let mut tree = IntervalTree::new();
-        tree.insert(1, 5, "a");
+        tree.insert(1, 5, "a").unwrap();
 
-        let result = tree.range_query(1, 5);
+        let result = tree.range_query(1, 5).unwrap();
         assert_eq!(result.len(), 1);
     }
 
     #[test]
     fn test_range_query_no_overlap() {
         let mut tree = IntervalTree::new();
-        tree.insert(1, 5, "a");
-        tree.insert(10, 15, "b");
+        tree.insert(1, 5, "a").unwrap();
+        tree.insert(10, 15, "b").unwrap();
 
-        assert!(tree.range_query(6, 9).is_empty());
+        assert!(tree.range_query(6, 9).unwrap().is_empty());
     }
 
     #[test]
     fn test_range_count() {
         let mut tree = IntervalTree::new();
-        tree.insert(1, 5, "a");
-        tree.insert(3, 8, "b");
-        tree.insert(10, 15, "c");
+        tree.insert(1, 5, "a").unwrap();
+        tree.insert(3, 8, "b").unwrap();
+        tree.insert(10, 15, "c").unwrap();
 
-        assert_eq!(tree.range_count(4, 12), 3);
-        assert_eq!(tree.range_count(6, 9), 1);
+        assert_eq!(tree.range_count(4, 12).unwrap(), 3);
+        assert_eq!(tree.range_count(6, 9).unwrap(), 1);
     }
 
     #[test]
     fn test_contained_within() {
         let mut tree = IntervalTree::new();
-        tree.insert(2, 4, "a");
-        tree.insert(1, 8, "b");
-        tree.insert(3, 5, "c");
+        tree.insert(2, 4, "a").unwrap();
+        tree.insert(1, 8, "b").unwrap();
+        tree.insert(3, 5, "c").unwrap();
 
-        assert_eq!(tree.contained_within(1, 8).len(), 3);
+        assert_eq!(tree.contained_within(1, 8).unwrap().len(), 3);
     }
 
     #[test]
     fn test_contained_within_strict() {
         let mut tree = IntervalTree::new();
-        tree.insert(2, 4, "a");
-        tree.insert(1, 8, "b");
-        tree.insert(3, 5, "c");
+        tree.insert(2, 4, "a").unwrap();
+        tree.insert(1, 8, "b").unwrap();
+        tree.insert(3, 5, "c").unwrap();
 
-        assert_eq!(tree.contained_within(2, 5).len(), 2);
+        assert_eq!(tree.contained_within(2, 5).unwrap().len(), 2);
     }
 
     #[test]
     fn test_containing() {
         let mut tree = IntervalTree::new();
-        tree.insert(1, 10, "big");
-        tree.insert(3, 7, "medium");
-        tree.insert(4, 6, "small");
+        tree.insert(1, 10, "big").unwrap();
+        tree.insert(3, 7, "medium").unwrap();
+        tree.insert(4, 6, "small").unwrap();
 
-        assert_eq!(tree.containing(4, 6).len(), 3);
+        assert_eq!(tree.containing(4, 6).unwrap().len(), 3);
     }
 
     #[test]
     fn test_containing_none() {
         let mut tree = IntervalTree::new();
-        tree.insert(1, 5, "a");
+        tree.insert(1, 5, "a").unwrap();
 
-        assert!(tree.containing(0, 10).is_empty());
+        assert!(tree.containing(0, 10).unwrap().is_empty());
     }
 }

@@ -4,7 +4,9 @@
 //! and the maximum endpoint in its subtree. This enables efficient stabbing
 //! and range queries.
 
-use crate::node::Node;
+use std::cmp::Ordering;
+
+use crate::node::{InvertedInterval, Node};
 
 /// An interval tree backed by a BST augmented with max-endpoint values.
 ///
@@ -21,9 +23,9 @@ use crate::node::Node;
 /// use interval_tree_rs::IntervalTree;
 ///
 /// let mut tree: IntervalTree<&str> = IntervalTree::new();
-/// tree.insert(1, 5, "a");
-/// tree.insert(3, 8, "b");
-/// tree.insert(10, 15, "c");
+/// tree.insert(1, 5, "a").unwrap();
+/// tree.insert(3, 8, "b").unwrap();
+/// tree.insert(10, 15, "c").unwrap();
 ///
 /// assert_eq!(tree.len(), 3);
 /// assert!(!tree.is_empty());
@@ -39,6 +41,8 @@ pub(crate) struct InternalNode<T> {
     pub(crate) data: Node<T>,
     pub(crate) left: Option<Box<InternalNode<T>>>,
     pub(crate) right: Option<Box<InternalNode<T>>>,
+    /// Height of this subtree; kept within one between siblings (AVL).
+    height: u8,
 }
 
 impl<T> InternalNode<T> {
@@ -51,6 +55,60 @@ impl<T> InternalNode<T> {
             self.left.as_ref().map(|l| l.max()),
             self.right.as_ref().map(|r| r.max()),
         );
+        self.height = 1 + height(&self.left).max(height(&self.right));
+    }
+}
+
+fn height<T>(node: &Option<Box<InternalNode<T>>>) -> u8 {
+    node.as_ref().map_or(0, |n| n.height)
+}
+
+fn rotate_right<T>(mut node: Box<InternalNode<T>>) -> Box<InternalNode<T>> {
+    let Some(mut top) = node.left.take() else {
+        return node;
+    };
+    node.left = top.right.take();
+    node.update_max();
+    top.right = Some(node);
+    top.update_max();
+    top
+}
+
+fn rotate_left<T>(mut node: Box<InternalNode<T>>) -> Box<InternalNode<T>> {
+    let Some(mut top) = node.right.take() else {
+        return node;
+    };
+    node.right = top.left.take();
+    node.update_max();
+    top.left = Some(node);
+    top.update_max();
+    top
+}
+
+/// Refresh `max` and `height`, and rotate if one side is two levels taller.
+fn rebalance<T>(mut node: Box<InternalNode<T>>) -> Box<InternalNode<T>> {
+    node.update_max();
+    let (l, r) = (height(&node.left), height(&node.right));
+    if l > r + 1 {
+        node.left = node.left.take().map(|c| {
+            if height(&c.right) > height(&c.left) {
+                rotate_left(c)
+            } else {
+                c
+            }
+        });
+        rotate_right(node)
+    } else if r > l + 1 {
+        node.right = node.right.take().map(|c| {
+            if height(&c.left) > height(&c.right) {
+                rotate_right(c)
+            } else {
+                c
+            }
+        });
+        rotate_left(node)
+    } else {
+        node
     }
 }
 
@@ -82,68 +140,44 @@ impl<T> IntervalTree<T> {
         self.len == 0
     }
 
-    /// Insert an interval `[low, high]` with an associated value.
+    /// Insert the interval `[low, high]`. O(log n).
     ///
-    /// # Panics
+    /// # Errors
     ///
-    /// Panics if `low > high`.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// use interval_tree_rs::IntervalTree;
-    ///
-    /// let mut tree = IntervalTree::new();
-    /// tree.insert(1, 10, "first");
-    /// tree.insert(5, 15, "second");
-    /// assert_eq!(tree.len(), 2);
-    /// ```
-    pub fn insert(&mut self, low: i64, high: i64, value: T) {
-        let node = Node::new(low, high, value);
+    /// [`InvertedInterval`] if `low > high`; the tree is unchanged.
+    pub fn insert(&mut self, low: i64, high: i64, value: T) -> Result<(), InvertedInterval> {
+        let node = Node::new(low, high, value)?;
         self.len += 1;
-        self.root = Self::insert_node(self.root.take(), node);
+        self.root = Some(Self::insert_node(self.root.take(), node));
+        Ok(())
     }
 
-    fn insert_node(current: Option<Box<InternalNode<T>>>, node: Node<T>) -> Option<Box<InternalNode<T>>> {
+    // Ordered by (low, high). Equal keys go right.
+    fn insert_node(current: Option<Box<InternalNode<T>>>, node: Node<T>) -> Box<InternalNode<T>> {
         match current {
-            None => Some(Box::new(InternalNode {
+            None => Box::new(InternalNode {
                 data: node,
                 left: None,
                 right: None,
-            })),
+                height: 1,
+            }),
             Some(mut curr) => {
-                if node.low < curr.data.low {
-                    curr.left = Self::insert_node(curr.left.take(), node);
+                if (node.low, node.high) < (curr.data.low, curr.data.high) {
+                    curr.left = Some(Self::insert_node(curr.left.take(), node));
                 } else {
-                    curr.right = Self::insert_node(curr.right.take(), node);
+                    curr.right = Some(Self::insert_node(curr.right.take(), node));
                 }
-                curr.update_max();
-                Some(curr)
+                rebalance(curr)
             }
         }
     }
 
-    /// Remove an interval with the given `[low, high]` range.
-    ///
-    /// Returns `Some(value)` if found and removed, `None` otherwise.
-    /// If multiple intervals have the same range, removes one of them.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// use interval_tree_rs::IntervalTree;
-    ///
-    /// let mut tree = IntervalTree::new();
-    /// tree.insert(1, 5, "a");
-    /// tree.insert(3, 8, "b");
-    ///
-    /// let removed = tree.delete(1, 5);
-    /// assert_eq!(removed, Some("a"));
-    /// assert_eq!(tree.len(), 1);
-    /// ```
+    /// Remove one interval equal to `[low, high]` and return its value, or
+    /// `None` if there is none. If several are equal, which one goes is not
+    /// specified. O(log n).
     pub fn delete(&mut self, low: i64, high: i64) -> Option<T> {
         let mut result = None;
-        self.root = Self::delete_node(self.root.take(), low, high, &mut result);
+        self.root = Self::delete_node(self.root.take(), (low, high), &mut result);
         if result.is_some() {
             self.len -= 1;
         }
@@ -152,55 +186,42 @@ impl<T> IntervalTree<T> {
 
     fn delete_node(
         current: Option<Box<InternalNode<T>>>,
-        low: i64,
-        high: i64,
+        key: (i64, i64),
         found: &mut Option<T>,
     ) -> Option<Box<InternalNode<T>>> {
         let mut curr = current?;
-        if low < curr.data.low {
-            curr.left = Self::delete_node(curr.left.take(), low, high, found);
-        } else if low > curr.data.low {
-            curr.right = Self::delete_node(curr.right.take(), low, high, found);
-        } else if curr.data.high == high {
-            // Found the node to delete
-            let left = curr.left.take();
-            let right = curr.right.take();
-            // Destructure to get value — use ManuallyDrop to avoid double-free
-            let value = unsafe { std::ptr::read(&curr.data.value) };
-            // Don't drop curr through Box — value has been moved out
-            std::mem::forget(curr);
-            *found = Some(value);
-
-            return match (left, right) {
-                (None, None) => None,
-                (Some(child), None) => Some(child),
-                (None, Some(child)) => Some(child),
-                (left, right) => {
-                    let (right, mut successor) = Self::extract_min(right.unwrap());
-                    successor.left = left;
-                    successor.right = right;
-                    successor.update_max();
-                    Some(successor)
-                }
-            };
-        } else {
-            // Same low but different high — search right
-            curr.right = Self::delete_node(curr.right.take(), low, high, found);
+        match key.cmp(&(curr.data.low, curr.data.high)) {
+            Ordering::Less => curr.left = Self::delete_node(curr.left.take(), key, found),
+            Ordering::Greater => curr.right = Self::delete_node(curr.right.take(), key, found),
+            Ordering::Equal => {
+                let InternalNode {
+                    data, left, right, ..
+                } = *curr;
+                *found = Some(data.value);
+                return match (left, right) {
+                    (child, None) | (None, child) => child,
+                    (left, Some(right)) => {
+                        let (rest, mut successor) = Self::extract_min(right);
+                        successor.left = left;
+                        successor.right = rest;
+                        Some(rebalance(successor))
+                    }
+                };
+            }
         }
-        curr.update_max();
-        Some(curr)
+        Some(rebalance(curr))
     }
 
-    fn extract_min(mut node: Box<InternalNode<T>>) -> (Option<Box<InternalNode<T>>>, Box<InternalNode<T>>) {
-        if node.left.is_none() {
-            let right = node.right.take();
-            (right, node)
-        } else {
-            let left = node.left.take().unwrap();
-            let (new_left, min_node) = Self::extract_min(left);
-            node.left = new_left;
-            node.update_max();
-            (Some(node), min_node)
+    fn extract_min(
+        mut node: Box<InternalNode<T>>,
+    ) -> (Option<Box<InternalNode<T>>>, Box<InternalNode<T>>) {
+        match node.left.take() {
+            None => (node.right.take(), node),
+            Some(left) => {
+                let (rest, min_node) = Self::extract_min(left);
+                node.left = rest;
+                (Some(rebalance(node)), min_node)
+            }
         }
     }
 
@@ -232,5 +253,34 @@ impl<T: Clone> IntervalTree<T> {
 impl<T> Default for IntervalTree<T> {
     fn default() -> Self {
         Self::new()
+    }
+}
+
+#[cfg(test)]
+mod balance_tests {
+    use super::*;
+
+    // Returns (height, max) after checking both, and the balance, at every node.
+    fn check<T>(node: &Option<Box<InternalNode<T>>>) -> (u8, i64) {
+        let Some(n) = node else { return (0, i64::MIN) };
+        let (lh, lm) = check(&n.left);
+        let (rh, rm) = check(&n.right);
+        assert!(lh.abs_diff(rh) <= 1, "unbalanced");
+        assert_eq!(n.height, 1 + lh.max(rh));
+        assert_eq!(n.data.max, n.data.high.max(lm).max(rm));
+        (n.height, n.data.max)
+    }
+
+    #[test]
+    fn stays_balanced_through_inserts_and_deletes() {
+        let mut tree = IntervalTree::new();
+        for i in 0..2000 {
+            tree.insert(i, i + 3, ()).unwrap();
+        }
+        assert!(check(&tree.root).0 <= 16);
+        for i in (0..2000).step_by(3) {
+            assert!(tree.delete(i, i + 3).is_some());
+            check(&tree.root);
+        }
     }
 }

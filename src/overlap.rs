@@ -3,7 +3,7 @@
 //! Find all pairs of overlapping intervals in the tree, or check if a given
 //! interval overlaps with any interval in the tree.
 
-use crate::node::Node;
+use crate::node::{InvertedInterval, Node};
 use crate::tree::{IntervalTree, InternalNode};
 
 /// A pair of overlapping intervals (references).
@@ -27,19 +27,23 @@ impl<T> IntervalTree<T> {
     /// use interval_tree_rs::IntervalTree;
     ///
     /// let mut tree = IntervalTree::new();
-    /// tree.insert(1, 5, "a");
-    /// tree.insert(10, 15, "b");
-    /// tree.insert(20, 25, "c");
+    /// tree.insert(1, 5, "a").unwrap();
+    /// tree.insert(10, 15, "b").unwrap();
+    /// tree.insert(20, 25, "c").unwrap();
     ///
-    /// let result = tree.find_overlapping(4, 12);
+    /// let result = tree.find_overlapping(4, 12).unwrap();
     /// assert_eq!(result.len(), 2); // "a" and "b"
     /// ```
-    pub fn find_overlapping(&self, low: i64, high: i64) -> Vec<&Node<T>> {
+    /// # Errors
+    ///
+    /// [`InvertedInterval`] if `low > high`.
+    pub fn find_overlapping(&self, low: i64, high: i64) -> Result<Vec<&Node<T>>, InvertedInterval> {
+        InvertedInterval::check(low, high)?;
         let mut result = Vec::new();
         if let Some(ref root) = self.root {
             Self::search_overlapping(root, low, high, &mut result);
         }
-        result
+        Ok(result)
     }
 
     fn search_overlapping<'a>(
@@ -81,9 +85,9 @@ impl<T> IntervalTree<T> {
     /// use interval_tree_rs::IntervalTree;
     ///
     /// let mut tree = IntervalTree::new();
-    /// tree.insert(1, 5, "a");
-    /// tree.insert(3, 8, "b");
-    /// tree.insert(10, 15, "c");
+    /// tree.insert(1, 5, "a").unwrap();
+    /// tree.insert(3, 8, "b").unwrap();
+    /// tree.insert(10, 15, "c").unwrap();
     ///
     /// let pairs = tree.all_overlapping_pairs();
     /// assert_eq!(pairs.len(), 1); // only (a, b) overlap
@@ -96,9 +100,11 @@ impl<T> IntervalTree<T> {
             for j in (i + 1)..intervals.len() {
                 let a = intervals[i];
                 let b = intervals[j];
-                if a.high >= b.low {
-                    pairs.push(OverlapPair { a, b });
+                // Sorted by low end, so nothing after this one can reach `a`.
+                if b.low > a.high {
+                    break;
                 }
+                pairs.push(OverlapPair { a, b });
             }
         }
 
@@ -115,18 +121,22 @@ impl<T> IntervalTree<T> {
     /// use interval_tree_rs::IntervalTree;
     ///
     /// let mut tree = IntervalTree::new();
-    /// tree.insert(1, 5, "a");
-    /// tree.insert(10, 15, "b");
+    /// tree.insert(1, 5, "a").unwrap();
+    /// tree.insert(10, 15, "b").unwrap();
     ///
-    /// assert!(tree.has_overlap(4, 12));
-    /// assert!(!tree.has_overlap(6, 9));
+    /// assert!(tree.has_overlap(4, 12).unwrap());
+    /// assert!(!tree.has_overlap(6, 9).unwrap());
     /// ```
-    pub fn has_overlap(&self, low: i64, high: i64) -> bool {
-        if let Some(ref root) = self.root {
+    /// # Errors
+    ///
+    /// [`InvertedInterval`] if `low > high`.
+    pub fn has_overlap(&self, low: i64, high: i64) -> Result<bool, InvertedInterval> {
+        InvertedInterval::check(low, high)?;
+        Ok(if let Some(ref root) = self.root {
             Self::check_overlap(root, low, high)
         } else {
             false
-        }
+        })
     }
 
     fn check_overlap(node: &InternalNode<T>, low: i64, high: i64) -> bool {
@@ -158,41 +168,41 @@ mod tests {
     #[test]
     fn test_find_overlapping_basic() {
         let mut tree = IntervalTree::new();
-        tree.insert(1, 5, "a");
-        tree.insert(10, 15, "b");
-        tree.insert(20, 25, "c");
+        tree.insert(1, 5, "a").unwrap();
+        tree.insert(10, 15, "b").unwrap();
+        tree.insert(20, 25, "c").unwrap();
 
-        let result = tree.find_overlapping(4, 12);
+        let result = tree.find_overlapping(4, 12).unwrap();
         assert_eq!(result.len(), 2);
     }
 
     #[test]
     fn test_find_overlapping_none() {
         let mut tree = IntervalTree::new();
-        tree.insert(1, 5, "a");
-        tree.insert(10, 15, "b");
+        tree.insert(1, 5, "a").unwrap();
+        tree.insert(10, 15, "b").unwrap();
 
-        let result = tree.find_overlapping(6, 9);
+        let result = tree.find_overlapping(6, 9).unwrap();
         assert!(result.is_empty());
     }
 
     #[test]
     fn test_find_overlapping_all() {
         let mut tree = IntervalTree::new();
-        tree.insert(1, 20, "a");
-        tree.insert(5, 25, "b");
-        tree.insert(10, 30, "c");
+        tree.insert(1, 20, "a").unwrap();
+        tree.insert(5, 25, "b").unwrap();
+        tree.insert(10, 30, "c").unwrap();
 
-        let result = tree.find_overlapping(12, 18);
+        let result = tree.find_overlapping(12, 18).unwrap();
         assert_eq!(result.len(), 3);
     }
 
     #[test]
     fn test_all_overlapping_pairs() {
         let mut tree = IntervalTree::new();
-        tree.insert(1, 5, "a");
-        tree.insert(3, 8, "b");
-        tree.insert(10, 15, "c");
+        tree.insert(1, 5, "a").unwrap();
+        tree.insert(3, 8, "b").unwrap();
+        tree.insert(10, 15, "c").unwrap();
 
         let pairs = tree.all_overlapping_pairs();
         assert_eq!(pairs.len(), 1);
@@ -201,9 +211,9 @@ mod tests {
     #[test]
     fn test_all_overlapping_pairs_all_overlap() {
         let mut tree = IntervalTree::new();
-        tree.insert(1, 10, "a");
-        tree.insert(5, 15, "b");
-        tree.insert(8, 20, "c");
+        tree.insert(1, 10, "a").unwrap();
+        tree.insert(5, 15, "b").unwrap();
+        tree.insert(8, 20, "c").unwrap();
 
         let pairs = tree.all_overlapping_pairs();
         assert_eq!(pairs.len(), 3);
@@ -212,9 +222,9 @@ mod tests {
     #[test]
     fn test_all_overlapping_pairs_none() {
         let mut tree = IntervalTree::new();
-        tree.insert(1, 3, "a");
-        tree.insert(5, 7, "b");
-        tree.insert(9, 11, "c");
+        tree.insert(1, 3, "a").unwrap();
+        tree.insert(5, 7, "b").unwrap();
+        tree.insert(9, 11, "c").unwrap();
 
         assert!(tree.all_overlapping_pairs().is_empty());
     }
@@ -222,18 +232,18 @@ mod tests {
     #[test]
     fn test_has_overlap_true() {
         let mut tree = IntervalTree::new();
-        tree.insert(1, 5, "a");
-        tree.insert(10, 15, "b");
+        tree.insert(1, 5, "a").unwrap();
+        tree.insert(10, 15, "b").unwrap();
 
-        assert!(tree.has_overlap(4, 12));
+        assert!(tree.has_overlap(4, 12).unwrap());
     }
 
     #[test]
     fn test_has_overlap_false() {
         let mut tree = IntervalTree::new();
-        tree.insert(1, 5, "a");
-        tree.insert(10, 15, "b");
+        tree.insert(1, 5, "a").unwrap();
+        tree.insert(10, 15, "b").unwrap();
 
-        assert!(!tree.has_overlap(6, 9));
+        assert!(!tree.has_overlap(6, 9).unwrap());
     }
 }
