@@ -29,13 +29,13 @@
 //! ```
 
 pub mod node;
-pub mod tree;
-pub mod stabbing;
 pub mod overlap;
 pub mod range;
+pub mod stabbing;
+pub mod tree;
 
-pub use tree::IntervalTree;
 pub use node::{InvertedInterval, Node};
+pub use tree::IntervalTree;
 
 #[cfg(doctest)]
 #[doc = include_str!("../README.md")]

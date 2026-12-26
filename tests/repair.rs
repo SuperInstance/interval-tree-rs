@@ -2,13 +2,15 @@ use interval_tree_rs::IntervalTree;
 
 #[test]
 fn sorted_input_does_not_overflow_the_stack() {
-    let worker = std::thread::Builder::new().stack_size(256 * 1024).spawn(|| {
-        let mut tree = IntervalTree::new();
-        for i in 0..20_000 {
-            tree.insert(i, i + 1, i).unwrap();
-        }
-        assert_eq!(tree.stabbing_query(10_000).len(), 2);
-    });
+    let worker = std::thread::Builder::new()
+        .stack_size(256 * 1024)
+        .spawn(|| {
+            let mut tree = IntervalTree::new();
+            for i in 0..20_000 {
+                tree.insert(i, i + 1, i).unwrap();
+            }
+            assert_eq!(tree.stabbing_query(10_000).len(), 2);
+        });
     worker.unwrap().join().unwrap();
 }
 
@@ -50,7 +52,10 @@ fn matches_a_plain_list() {
                 v.iter().map(|n| n.value).collect::<Vec<_>>()
             };
             let want = |f: &dyn Fn(i64, i64) -> bool| {
-                list.iter().copied().filter(|&(l, h)| f(l, h)).collect::<Vec<_>>()
+                list.iter()
+                    .copied()
+                    .filter(|&(l, h)| f(l, h))
+                    .collect::<Vec<_>>()
             };
             let (a, p) = (next(35), next(35));
             let b = a + next(10);
@@ -59,11 +64,20 @@ fn matches_a_plain_list() {
             assert_eq!(got(tree.range_query(a, b).unwrap()), overlap);
             assert_eq!(tree.range_count(a, b).unwrap(), overlap.len());
             assert_eq!(tree.has_overlap(a, b).unwrap(), !overlap.is_empty());
-            assert_eq!(got(tree.contained_within(a, b).unwrap()), want(&|l, h| a <= l && h <= b));
-            assert_eq!(got(tree.containing(a, b).unwrap()), want(&|l, h| l <= a && b <= h));
+            assert_eq!(
+                got(tree.contained_within(a, b).unwrap()),
+                want(&|l, h| a <= l && h <= b)
+            );
+            assert_eq!(
+                got(tree.containing(a, b).unwrap()),
+                want(&|l, h| l <= a && b <= h)
+            );
             let mut pairs = 0;
             for (i, x) in list.iter().enumerate() {
-                pairs += list[i + 1..].iter().filter(|y| y.0 <= x.1 && x.0 <= y.1).count();
+                pairs += list[i + 1..]
+                    .iter()
+                    .filter(|y| y.0 <= x.1 && x.0 <= y.1)
+                    .count();
             }
             assert_eq!(tree.all_overlapping_pairs().len(), pairs);
         }

@@ -4,7 +4,7 @@
 //! interval overlaps with any interval in the tree.
 
 use crate::node::{InvertedInterval, Node};
-use crate::tree::{IntervalTree, InternalNode};
+use crate::tree::{InternalNode, IntervalTree};
 
 /// A pair of overlapping intervals (references).
 #[derive(Debug, Clone)]

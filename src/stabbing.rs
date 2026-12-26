@@ -3,7 +3,7 @@
 //! Find all intervals containing a given point.
 
 use crate::node::Node;
-use crate::tree::{IntervalTree, InternalNode};
+use crate::tree::{InternalNode, IntervalTree};
 
 impl<T> IntervalTree<T> {
     /// Find all intervals that contain the given point.
@@ -34,11 +34,7 @@ impl<T> IntervalTree<T> {
         result
     }
 
-    fn stabbing_search<'a>(
-        node: &'a InternalNode<T>,
-        point: i64,
-        result: &mut Vec<&'a Node<T>>,
-    ) {
+    fn stabbing_search<'a>(node: &'a InternalNode<T>, point: i64, result: &mut Vec<&'a Node<T>>) {
         // Check left subtree if it could contain the point
         if let Some(ref left) = node.left {
             if left.max() >= point {
@@ -65,7 +61,10 @@ impl<T> IntervalTree<T> {
     ///
     /// Convenience method that extracts the values from the stabbing query results.
     pub fn stabbing_values(&self, point: i64) -> Vec<&T> {
-        self.stabbing_query(point).iter().map(|n| &n.value).collect()
+        self.stabbing_query(point)
+            .iter()
+            .map(|n| &n.value)
+            .collect()
     }
 }
 

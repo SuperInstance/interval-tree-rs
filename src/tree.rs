@@ -124,10 +124,7 @@ impl<T> IntervalTree<T> {
     /// assert!(tree.is_empty());
     /// ```
     pub fn new() -> Self {
-        Self {
-            root: None,
-            len: 0,
-        }
+        Self { root: None, len: 0 }
     }
 
     /// Returns the number of intervals in the tree.
@@ -234,7 +231,10 @@ impl<T> IntervalTree<T> {
         result
     }
 
-    fn collect_intervals<'a>(node: &'a Option<Box<InternalNode<T>>>, result: &mut Vec<&'a Node<T>>) {
+    fn collect_intervals<'a>(
+        node: &'a Option<Box<InternalNode<T>>>,
+        result: &mut Vec<&'a Node<T>>,
+    ) {
         if let Some(n) = node {
             Self::collect_intervals(&n.left, result);
             result.push(&n.data);

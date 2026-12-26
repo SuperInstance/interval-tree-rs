@@ -3,7 +3,7 @@
 //! Find all intervals that overlap with a given query range.
 
 use crate::node::{InvertedInterval, Node};
-use crate::tree::{IntervalTree, InternalNode};
+use crate::tree::{InternalNode, IntervalTree};
 
 impl<T> IntervalTree<T> {
     /// Find all intervals that overlap with the query range `[query_low, query_high]`.
@@ -27,7 +27,11 @@ impl<T> IntervalTree<T> {
     /// # Errors
     ///
     /// [`InvertedInterval`] if `query_low > query_high`.
-    pub fn range_query(&self, query_low: i64, query_high: i64) -> Result<Vec<&Node<T>>, InvertedInterval> {
+    pub fn range_query(
+        &self,
+        query_low: i64,
+        query_high: i64,
+    ) -> Result<Vec<&Node<T>>, InvertedInterval> {
         self.find_overlapping(query_low, query_high)
     }
 
@@ -101,7 +105,11 @@ impl<T> IntervalTree<T> {
     /// # Errors
     ///
     /// [`InvertedInterval`] if `query_low > query_high`.
-    pub fn contained_within(&self, query_low: i64, query_high: i64) -> Result<Vec<&Node<T>>, InvertedInterval> {
+    pub fn contained_within(
+        &self,
+        query_low: i64,
+        query_high: i64,
+    ) -> Result<Vec<&Node<T>>, InvertedInterval> {
         InvertedInterval::check(query_low, query_high)?;
         let mut result = Vec::new();
         if let Some(ref root) = self.root {
@@ -149,7 +157,11 @@ impl<T> IntervalTree<T> {
     /// # Errors
     ///
     /// [`InvertedInterval`] if `inner_low > inner_high`.
-    pub fn containing(&self, inner_low: i64, inner_high: i64) -> Result<Vec<&Node<T>>, InvertedInterval> {
+    pub fn containing(
+        &self,
+        inner_low: i64,
+        inner_high: i64,
+    ) -> Result<Vec<&Node<T>>, InvertedInterval> {
         InvertedInterval::check(inner_low, inner_high)?;
         let mut result = Vec::new();
         if let Some(ref root) = self.root {
