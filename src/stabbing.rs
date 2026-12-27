@@ -3,7 +3,7 @@
 //! Find all intervals containing a given point.
 
 use crate::node::Node;
-use crate::tree::{IntervalTree, InternalNode};
+use crate::tree::{InternalNode, IntervalTree};
 
 impl<T> IntervalTree<T> {
     /// Find all intervals that contain the given point.
@@ -19,9 +19,9 @@ impl<T> IntervalTree<T> {
     /// use interval_tree_rs::IntervalTree;
     ///
     /// let mut tree = IntervalTree::new();
-    /// tree.insert(1, 5, "a");
-    /// tree.insert(3, 8, "b");
-    /// tree.insert(10, 15, "c");
+    /// tree.insert(1, 5, "a").unwrap();
+    /// tree.insert(3, 8, "b").unwrap();
+    /// tree.insert(10, 15, "c").unwrap();
     ///
     /// let result = tree.stabbing_query(4);
     /// assert_eq!(result.len(), 2);
@@ -34,11 +34,7 @@ impl<T> IntervalTree<T> {
         result
     }
 
-    fn stabbing_search<'a>(
-        node: &'a InternalNode<T>,
-        point: i64,
-        result: &mut Vec<&'a Node<T>>,
-    ) {
+    fn stabbing_search<'a>(node: &'a InternalNode<T>, point: i64, result: &mut Vec<&'a Node<T>>) {
         // Check left subtree if it could contain the point
         if let Some(ref left) = node.left {
             if left.max() >= point {
@@ -65,7 +61,10 @@ impl<T> IntervalTree<T> {
     ///
     /// Convenience method that extracts the values from the stabbing query results.
     pub fn stabbing_values(&self, point: i64) -> Vec<&T> {
-        self.stabbing_query(point).iter().map(|n| &n.value).collect()
+        self.stabbing_query(point)
+            .iter()
+            .map(|n| &n.value)
+            .collect()
     }
 }
 
@@ -76,8 +75,8 @@ mod tests {
     #[test]
     fn test_stabbing_single_match() {
         let mut tree = IntervalTree::new();
-        tree.insert(1, 5, "a");
-        tree.insert(10, 15, "b");
+        tree.insert(1, 5, "a").unwrap();
+        tree.insert(10, 15, "b").unwrap();
 
         let result = tree.stabbing_query(3);
         assert_eq!(result.len(), 1);
@@ -87,9 +86,9 @@ mod tests {
     #[test]
     fn test_stabbing_multiple_matches() {
         let mut tree = IntervalTree::new();
-        tree.insert(1, 5, "a");
-        tree.insert(3, 8, "b");
-        tree.insert(2, 6, "c");
+        tree.insert(1, 5, "a").unwrap();
+        tree.insert(3, 8, "b").unwrap();
+        tree.insert(2, 6, "c").unwrap();
 
         let result = tree.stabbing_query(4);
         assert_eq!(result.len(), 3);
@@ -98,8 +97,8 @@ mod tests {
     #[test]
     fn test_stabbing_no_match() {
         let mut tree = IntervalTree::new();
-        tree.insert(1, 5, "a");
-        tree.insert(10, 15, "b");
+        tree.insert(1, 5, "a").unwrap();
+        tree.insert(10, 15, "b").unwrap();
 
         let result = tree.stabbing_query(7);
         assert!(result.is_empty());
@@ -108,7 +107,7 @@ mod tests {
     #[test]
     fn test_stabbing_boundary_low() {
         let mut tree = IntervalTree::new();
-        tree.insert(5, 10, "a");
+        tree.insert(5, 10, "a").unwrap();
 
         let result = tree.stabbing_query(5);
         assert_eq!(result.len(), 1);
@@ -117,7 +116,7 @@ mod tests {
     #[test]
     fn test_stabbing_boundary_high() {
         let mut tree = IntervalTree::new();
-        tree.insert(5, 10, "a");
+        tree.insert(5, 10, "a").unwrap();
 
         let result = tree.stabbing_query(10);
         assert_eq!(result.len(), 1);
@@ -132,7 +131,7 @@ mod tests {
     #[test]
     fn test_stabbing_point_interval() {
         let mut tree = IntervalTree::new();
-        tree.insert(5, 5, "point");
+        tree.insert(5, 5, "point").unwrap();
 
         assert_eq!(tree.stabbing_query(5).len(), 1);
         assert!(tree.stabbing_query(4).is_empty());

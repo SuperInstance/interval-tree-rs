@@ -2,6 +2,31 @@
 //!
 //! An interval `[low, high]` with an associated value, stored in the tree.
 
+/// The error for an interval, or a query range, whose low end is above its high end.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct InvertedInterval {
+    pub low: i64,
+    pub high: i64,
+}
+
+impl InvertedInterval {
+    pub(crate) fn check(low: i64, high: i64) -> Result<(), Self> {
+        if low <= high {
+            Ok(())
+        } else {
+            Err(Self { low, high })
+        }
+    }
+}
+
+impl std::fmt::Display for InvertedInterval {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "low {} is above high {}", self.low, self.high)
+    }
+}
+
+impl std::error::Error for InvertedInterval {}
+
 /// A single interval with an associated value.
 ///
 /// The interval is closed: `[low, high]`, meaning both endpoints are inclusive.
@@ -11,7 +36,7 @@
 /// ```
 /// use interval_tree_rs::Node;
 ///
-/// let node = Node::new(1, 5, "hello");
+/// let node = Node::new(1, 5, "hello").unwrap();
 /// assert_eq!(node.low, 1);
 /// assert_eq!(node.high, 5);
 /// assert_eq!(node.value, "hello");
@@ -31,27 +56,17 @@ pub struct Node<T> {
 impl<T> Node<T> {
     /// Create a new interval node with the given range and value.
     ///
-    /// # Panics
+    /// # Errors
     ///
-    /// Panics if `low > high`.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// use interval_tree_rs::Node;
-    ///
-    /// let node = Node::new(0, 10, 42);
-    /// assert_eq!(node.low, 0);
-    /// assert_eq!(node.high, 10);
-    /// ```
-    pub fn new(low: i64, high: i64, value: T) -> Self {
-        assert!(low <= high, "low must be <= high (got low={}, high={})", low, high);
-        Self {
+    /// [`InvertedInterval`] if `low > high`.
+    pub fn new(low: i64, high: i64, value: T) -> Result<Self, InvertedInterval> {
+        InvertedInterval::check(low, high)?;
+        Ok(Self {
             low,
             high,
             max: high,
             value,
-        }
+        })
     }
 
     /// Check if a point is contained within this interval.
@@ -63,7 +78,7 @@ impl<T> Node<T> {
     /// ```
     /// use interval_tree_rs::Node;
     ///
-    /// let node = Node::new(2, 8, ());
+    /// let node = Node::new(2, 8, ()).unwrap();
     /// assert!(node.contains_point(5));
     /// assert!(node.contains_point(2));
     /// assert!(node.contains_point(8));
@@ -83,7 +98,7 @@ impl<T> Node<T> {
     /// ```
     /// use interval_tree_rs::Node;
     ///
-    /// let node = Node::new(2, 8, ());
+    /// let node = Node::new(2, 8, ()).unwrap();
     /// assert!(node.overlaps_with(5, 10));
     /// assert!(node.overlaps_with(1, 3));
     /// assert!(!node.overlaps_with(9, 12));
@@ -110,7 +125,7 @@ mod tests {
 
     #[test]
     fn test_new_node() {
-        let node = Node::new(1, 5, "test");
+        let node = Node::new(1, 5, "test").unwrap();
         assert_eq!(node.low, 1);
         assert_eq!(node.high, 5);
         assert_eq!(node.max, 5);
@@ -118,59 +133,58 @@ mod tests {
     }
 
     #[test]
-    #[should_panic]
     fn test_invalid_range() {
-        let _ = Node::new(5, 1, "bad");
+        assert!(Node::new(5, 1, "bad").is_err());
     }
 
     #[test]
     fn test_contains_point_interior() {
-        let node = Node::new(2, 8, ());
+        let node = Node::new(2, 8, ()).unwrap();
         assert!(node.contains_point(5));
     }
 
     #[test]
     fn test_contains_point_boundary_low() {
-        let node = Node::new(2, 8, ());
+        let node = Node::new(2, 8, ()).unwrap();
         assert!(node.contains_point(2));
     }
 
     #[test]
     fn test_contains_point_boundary_high() {
-        let node = Node::new(2, 8, ());
+        let node = Node::new(2, 8, ()).unwrap();
         assert!(node.contains_point(8));
     }
 
     #[test]
     fn test_contains_point_outside() {
-        let node = Node::new(2, 8, ());
+        let node = Node::new(2, 8, ()).unwrap();
         assert!(!node.contains_point(1));
         assert!(!node.contains_point(9));
     }
 
     #[test]
     fn test_overlaps_adjacent() {
-        let node = Node::new(2, 8, ());
+        let node = Node::new(2, 8, ()).unwrap();
         // Adjacent [8, 10] shares a boundary — overlapping because intervals are closed
         assert!(node.overlaps_with(8, 10));
     }
 
     #[test]
     fn test_overlaps_disjoint() {
-        let node = Node::new(2, 8, ());
+        let node = Node::new(2, 8, ()).unwrap();
         assert!(!node.overlaps_with(9, 12));
     }
 
     #[test]
     fn test_update_max() {
-        let mut node = Node::new(1, 5, ());
+        let mut node = Node::new(1, 5, ()).unwrap();
         node.update_max(Some(10), Some(7));
         assert_eq!(node.max, 10);
     }
 
     #[test]
     fn test_update_max_no_children() {
-        let mut node = Node::new(1, 5, ());
+        let mut node = Node::new(1, 5, ()).unwrap();
         node.update_max(None, None);
         assert_eq!(node.max, 5);
     }
