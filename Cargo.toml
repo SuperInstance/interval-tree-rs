@@ -1,6 +1,6 @@
 [package]
 name = "interval-tree-rs"
-version = "0.2.1"
+version = "0.2.2"
 edition = "2021"
 authors = ["SuperInstance"]
 description = "Interval tree data structure with stabbing queries, range queries, and overlap detection"

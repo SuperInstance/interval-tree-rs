@@ -28,6 +28,7 @@
 //! assert_eq!(overlapping.len(), 3);
 //! ```
 
+#![forbid(unsafe_code)]
 pub mod node;
 pub mod overlap;
 pub mod range;
