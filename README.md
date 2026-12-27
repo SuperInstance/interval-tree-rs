@@ -39,6 +39,17 @@ tree.delete(1, 5);
 assert_eq!(tree.len(), 2);
 ```
 
+## Installation
+
+```toml
+[dependencies]
+interval-tree-rs = "0.2"
+```
+
+## Limitations
+
+This is a 0.x research-grade crate: the API may change between minor versions, and it has not been independently audited. Where results are numerical, they are computed in floating point with tolerances, so validate against your own references before relying on them in production.
+
 ## License
 
 MIT
