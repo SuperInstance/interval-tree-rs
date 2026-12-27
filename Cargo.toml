@@ -10,3 +10,5 @@ keywords = ["interval", "tree", "range", "query", "data-structure"]
 categories = ["data-structures", "algorithms"]
 readme = "README.md"
 exclude = ["AGENT.md", "memory/"]
+homepage = "https://github.com/SuperInstance/interval-tree-rs"
+documentation = "https://docs.rs/interval-tree-rs"
